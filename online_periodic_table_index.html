@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Periodic Table </title>
+  <style>
+    :root{
+      --gap:6px;
+      --element-size:100px;
+      --bg:#0f1724;
+      --card:#0b1220;
+      --accent:#06b6d4;
+      --text:#e6eef8;
+      --muted:#9fb0c8;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#071022 0%, #071226 60%);color:var(--text)}
+    .app{max-width:1200px;margin:28px auto;padding:20px}
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between}
+    h1{font-size:20px;margin:0}
+    .controls{display:flex;gap:10px;align-items:center}
+    .search{padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.02);color:var(--text)}
+    .btn{padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:var(--text);cursor:pointer}
+
+    .table-wrap{margin-top:18px;background:rgba(255,255,255,0.02);padding:14px;border-radius:12px}
+    .legend{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+    .legend .item{display:flex;gap:6px;align-items:center;font-size:13px}
+    .swatch{width:18px;height:18px;border-radius:4px}
+
+    .ptable{display:grid;grid-template-columns:repeat(18, 1fr);grid-auto-rows:var(--element-size);gap:var(--gap);}
+
+    .element{
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.04));
+      border-radius:8px;padding:8px;box-sizing:border-box;position:relative;cursor:pointer;
+      display:flex;flex-direction:column;justify-content:space-between;transition:transform .12s ease, box-shadow .12s ease;
+      border:1px solid rgba(255,255,255,0.03);
+    }
+    .element:hover{transform:translateY(-6px);box-shadow:0 8px 20px rgba(2,6,23,0.6)}
+    .atomic-number{font-size:12px;color:var(--muted)}
+    .symbol{font-size:28px;font-weight:700}
+    .name{font-size:12px;color:var(--muted)}
+    .mass{font-size:11px;color:var(--muted)}
+
+    /* Category colors */
+    .alkali{background:linear-gradient(180deg,#ffefef, #ffd6d6);color:#3a0b0b}
+    .alkaline{background:linear-gradient(180deg,#fff7e6,#ffecb8);color:#4a3200}
+    .transition{background:linear-gradient(180deg,#eef9ff,#d7f0ff);color:#01314d}
+    .post-transition{background:linear-gradient(180deg,#f3f0ff,#e9e6ff);color:#2b0b4a}
+    .metalloid{background:linear-gradient(180deg,#f6fff6,#e6ffea);color:#05310b}
+    .nonmetal{background:linear-gradient(180deg,#f7faff,#eef6ff);color:#05203a}
+    .noble{background:linear-gradient(180deg,#fff0ff,#ffdff6);color:#3a0b2b}
+    .lanth{background:linear-gradient(180deg,#fffbe6,#fff0bf);color:#4a3a00}
+    .actin{background:linear-gradient(180deg,#e6f7ff,#cfefff);color:#00384a}
+
+    /* small screens */
+    @media (max-width:900px){:root{--element-size:86px} }
+    @media (max-width:600px){:root{--element-size:68px} .ptable{grid-template-columns:repeat(9,1fr)} }
+
+    /* modal */
+    .modal{position:fixed;inset:0;background:rgba(2,6,23,0.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:60;}
+    .modal-card{background:var(--card);padding:18px;border-radius:12px;max-width:720px;width:100%;box-shadow:0 18px 60px rgba(2,6,23,0.7)}
+    .modal-head{display:flex;justify-content:space-between;align-items:center}
+    .modal-content{display:grid;grid-template-columns:1fr 200px;gap:12px;margin-top:10px}
+    .prop{font-size:14px}
+    .close{background:transparent;border:0;color:var(--muted);cursor:pointer}
+
+    .footer{margin-top:14px;color:var(--muted);font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Periodic Table By Gopal Jee)</h1>
+      <div class="controls">
+        <input id="q" class="search" placeholder="Search by name, symbol or atomic number" />
+        <button id="reset" class="btn">Reset</button>
+      </div>
+    </header>
+
+    <div class="table-wrap">
+      <div class="legend" id="legend"></div>
+      <div class="ptable" id="ptable" aria-label="Periodic table"></div>
+      <div class="footer">Click an element to see details. Use search to filter.</div>
+    </div>
+  </div>
+
+  <!-- modal template -->
+  <template id="modal-tpl">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <div id="m-symbol" style="font-weight:700;font-size:22px"></div>
+            <div id="m-name" style="color:var(--muted)"></div>
+          </div>
+          <button class="close" id="m-close">✕</button>
+        </div>
+        <div class="modal-content">
+          <div>
+            <p class="prop"><strong>Atomic number:</strong> <span id="m-num"></span></p>
+            <p class="prop"><strong>Atomic mass:</strong> <span id="m-mass"></span></p>
+            <p class="prop"><strong>Category:</strong> <span id="m-cat"></span></p>
+            <p class="prop"><strong>Period:</strong> <span id="m-period"></span></p>
+            <p class="prop"><strong>Group:</strong> <span id="m-group"></span></p>
+            <p class="prop" id="m-note"></p>
+          </div>
+          <div>
+            <p style="font-size:13px;color:var(--muted)"><strong>Useful links</strong></p>
+            <p style="font-size:13px;color:var(--muted)">Wikipedia / NIST / PubChem</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <script>
+    // Minimal data for all 118 elements (atomic number, symbol, name, mass, period, group, category)
+    // Category class names match CSS classes above.
+    const elements = [
+      {num:1,symbol:'H',name:'Hydrogen',mass:'1.008',period:1,group:1,category:'nonmetal'},
+      {num:2,symbol:'He',name:'Helium',mass:'4.0026',period:1,group:18,category:'noble'},
+      {num:3,symbol:'Li',name:'Lithium',mass:'6.94',period:2,group:1,category:'alkali'},
+      {num:4,symbol:'Be',name:'Beryllium',mass:'9.0122',period:2,group:2,category:'alkaline'},
+      {num:5,symbol:'B',name:'Boron',mass:'10.81',period:2,group:13,category:'metalloid'},
+      {num:6,symbol:'C',name:'Carbon',mass:'12.011',period:2,group:14,category:'nonmetal'},
+      {num:7,symbol:'N',name:'Nitrogen',mass:'14.007',period:2,group:15,category:'nonmetal'},
+      {num:8,symbol:'O',name:'Oxygen',mass:'15.999',period:2,group:16,category:'nonmetal'},
+      {num:9,symbol:'F',name:'Fluorine',mass:'18.998',period:2,group:17,category:'nonmetal'},
+      {num:10,symbol:'Ne',name:'Neon',mass:'20.180',period:2,group:18,category:'noble'},
+      {num:11,symbol:'Na',name:'Sodium',mass:'22.990',period:3,group:1,category:'alkali'},
+      {num:12,symbol:'Mg',name:'Magnesium',mass:'24.305',period:3,group:2,category:'alkaline'},
+      {num:13,symbol:'Al',name:'Aluminium',mass:'26.982',period:3,group:13,category:'post-transition'},
+      {num:14,symbol:'Si',name:'Silicon',mass:'28.085',period:3,group:14,category:'metalloid'},
+      {num:15,symbol:'P',name:'Phosphorus',mass:'30.974',period:3,group:15,category:'nonmetal'},
+      {num:16,symbol:'S',name:'Sulfur',mass:'32.06',period:3,group:16,category:'nonmetal'},
+      {num:17,symbol:'Cl',name:'Chlorine',mass:'35.45',period:3,group:17,category:'nonmetal'},
+      {num:18,symbol:'Ar',name:'Argon',mass:'39.948',period:3,group:18,category:'noble'},
+      {num:19,symbol:'K',name:'Potassium',mass:'39.098',period:4,group:1,category:'alkali'},
+      {num:20,symbol:'Ca',name:'Calcium',mass:'40.078',period:4,group:2,category:'alkaline'},
+      {num:21,symbol:'Sc',name:'Scandium',mass:'44.956',period:4,group:3,category:'transition'},
+      {num:22,symbol:'Ti',name:'Titanium',mass:'47.867',period:4,group:4,category:'transition'},
+      {num:23,symbol:'V',name:'Vanadium',mass:'50.942',period:4,group:5,category:'transition'},
+      {num:24,symbol:'Cr',name:'Chromium',mass:'51.996',period:4,group:6,category:'transition'},
+      {num:25,symbol:'Mn',name:'Manganese',mass:'54.938',period:4,group:7,category:'transition'},
+      {num:26,symbol:'Fe',name:'Iron',mass:'55.845',period:4,group:8,category:'transition'},
+      {num:27,symbol:'Co',name:'Cobalt',mass:'58.933',period:4,group:9,category:'transition'},
+      {num:28,symbol:'Ni',name:'Nickel',mass:'58.693',period:4,group:10,category:'transition'},
+      {num:29,symbol:'Cu',name:'Copper',mass:'63.546',period:4,group:11,category:'transition'},
+      {num:30,symbol:'Zn',name:'Zinc',mass:'65.38',period:4,group:12,category:'transition'},
+      {num:31,symbol:'Ga',name:'Gallium',mass:'69.723',period:4,group:13,category:'post-transition'},
+      {num:32,symbol:'Ge',name:'Germanium',mass:'72.630',period:4,group:14,category:'metalloid'},
+      {num:33,symbol:'As',name:'Arsenic',mass:'74.922',period:4,group:15,category:'metalloid'},
+      {num:34,symbol:'Se',name:'Selenium',mass:'78.971',period:4,group:16,category:'nonmetal'},
+      {num:35,symbol:'Br',name:'Bromine',mass:'79.904',period:4,group:17,category:'nonmetal'},
+      {num:36,symbol:'Kr',name:'Krypton',mass:'83.798',period:4,group:18,category:'noble'},
+      {num:37,symbol:'Rb',name:'Rubidium',mass:'85.468',period:5,group:1,category:'alkali'},
+      {num:38,symbol:'Sr',name:'Strontium',mass:'87.62',period:5,group:2,category:'alkaline'},
+      {num:39,symbol:'Y',name:'Yttrium',mass:'88.906',period:5,group:3,category:'transition'},
+      {num:40,symbol:'Zr',name:'Zirconium',mass:'91.224',period:5,group:4,category:'transition'},
+      {num:41,symbol:'Nb',name:'Niobium',mass:'92.906',period:5,group:5,category:'transition'},
+      {num:42,symbol:'Mo',name:'Molybdenum',mass:'95.95',period:5,group:6,category:'transition'},
+      {num:43,symbol:'Tc',name:'Technetium',mass:'98',period:5,group:7,category:'transition'},
+      {num:44,symbol:'Ru',name:'Ruthenium',mass:'101.07',period:5,group:8,category:'transition'},
+      {num:45,symbol:'Rh',name:'Rhodium',mass:'102.91',period:5,group:9,category:'transition'},
+      {num:46,symbol:'Pd',name:'Palladium',mass:'106.42',period:5,group:10,category:'transition'},
+      {num:47,symbol:'Ag',name:'Silver',mass:'107.87',period:5,group:11,category:'transition'},
+      {num:48,symbol:'Cd',name:'Cadmium',mass:'112.41',period:5,group:12,category:'transition'},
+      {num:49,symbol:'In',name:'Indium',mass:'114.82',period:5,group:13,category:'post-transition'},
+      {num:50,symbol:'Sn',name:'Tin',mass:'118.71',period:5,group:14,category:'post-transition'},
+      {num:51,symbol:'Sb',name:'Antimony',mass:'121.76',period:5,group:15,category:'metalloid'},
+      {num:52,symbol:'Te',name:'Tellurium',mass:'127.60',period:5,group:16,category:'metalloid'},
+      {num:53,symbol:'I',name:'Iodine',mass:'126.90',period:5,group:17,category:'nonmetal'},
+      {num:54,symbol:'Xe',name:'Xenon',mass:'131.29',period:5,group:18,category:'noble'},
+      {num:55,symbol:'Cs',name:'Caesium',mass:'132.91',period:6,group:1,category:'alkali'},
+      {num:56,symbol:'Ba',name:'Barium',mass:'137.33',period:6,group:2,category:'alkaline'},
+      {num:57,symbol:'La',name:'Lanthanum',mass:'138.91',period:6,group:3,category:'lanth'},
+      {num:58,symbol:'Ce',name:'Cerium',mass:'140.12',period:6,group:null,category:'lanth'},
+      {num:59,symbol:'Pr',name:'Praseodymium',mass:'140.91',period:6,group:null,category:'lanth'},
+      {num:60,symbol:'Nd',name:'Neodymium',mass:'144.24',period:6,group:null,category:'lanth'},
+      {num:61,symbol:'Pm',name:'Promethium',mass:'145',period:6,group:null,category:'lanth'},
+      {num:62,symbol:'Sm',name:'Samarium',mass:'150.36',period:6,group:null,category:'lanth'},
+      {num:63,symbol:'Eu',name:'Europium',mass:'151.96',period:6,group:null,category:'lanth'},
+      {num:64,symbol:'Gd',name:'Gadolinium',mass:'157.25',period:6,group:null,category:'lanth'},
+      {num:65,symbol:'Tb',name:'Terbium',mass:'158.93',period:6,group:null,category:'lanth'},
+      {num:66,symbol:'Dy',name:'Dysprosium',mass:'162.50',period:6,group:null,category:'lanth'},
+      {num:67,symbol:'Ho',name:'Holmium',mass:'164.93',period:6,group:null,category:'lanth'},
+      {num:68,symbol:'Er',name:'Erbium',mass:'167.26',period:6,group:null,category:'lanth'},
+      {num:69,symbol:'Tm',name:'Thulium',mass:'168.93',period:6,group:null,category:'lanth'},
+      {num:70,symbol:'Yb',name:'Ytterbium',mass:'173.05',period:6,group:null,category:'lanth'},
+      {num:71,symbol:'Lu',name:'Lutetium',mass:'174.97',period:6,group:3,category:'lanth'},
+      {num:72,symbol:'Hf',name:'Hafnium',mass:'178.49',period:6,group:4,category:'transition'},
+      {num:73,symbol:'Ta',name:'Tantalum',mass:'180.95',period:6,group:5,category:'transition'},
+      {num:74,symbol:'W',name:'Tungsten',mass:'183.84',period:6,group:6,category:'transition'},
+      {num:75,symbol:'Re',name:'Rhenium',mass:'186.21',period:6,group:7,category:'transition'},
+      {num:76,symbol:'Os',name:'Osmium',mass:'190.23',period:6,group:8,category:'transition'},
+      {num:77,symbol:'Ir',name:'Iridium',mass:'192.22',period:6,group:9,category:'transition'},
+      {num:78,symbol:'Pt',name:'Platinum',mass:'195.08',period:6,group:10,category:'transition'},
+      {num:79,symbol:'Au',name:'Gold',mass:'196.97',period:6,group:11,category:'transition'},
+      {num:80,symbol:'Hg',name:'Mercury',mass:'200.59',period:6,group:12,category:'transition'},
+      {num:81,symbol:'Tl',name:'Thallium',mass:'204.38',period:6,group:13,category:'post-transition'},
+      {num:82,symbol:'Pb',name:'Lead',mass:'207.2',period:6,group:14,category:'post-transition'},
+      {num:83,symbol:'Bi',name:'Bismuth',mass:'208.98',period:6,group:15,category:'post-transition'},
+      {num:84,symbol:'Po',name:'Polonium',mass:'209',period:6,group:16,category:'metalloid'},
+      {num:85,symbol:'At',name:'Astatine',mass:'210',period:6,group:17,category:'metalloid'},
+      {num:86,symbol:'Rn',name:'Radon',mass:'222',period:6,group:18,category:'noble'},
+      {num:87,symbol:'Fr',name:'Francium',mass:'223',period:7,group:1,category:'alkali'},
+      {num:88,symbol:'Ra',name:'Radium',mass:'226',period:7,group:2,category:'alkaline'},
+      {num:89,symbol:'Ac',name:'Actinium',mass:'227',period:7,group:3,category:'actin'},
+      {num:90,symbol:'Th',name:'Thorium',mass:'232.04',period:7,group:null,category:'actin'},
+      {num:91,symbol:'Pa',name:'Protactinium',mass:'231.04',period:7,group:null,category:'actin'},
+      {num:92,symbol:'U',name:'Uranium',mass:'238.03',period:7,group:null,category:'actin'},
+      {num:93,symbol:'Np',name:'Neptunium',mass:'237',period:7,group:null,category:'actin'},
+      {num:94,symbol:'Pu',name:'Plutonium',mass:'244',period:7,group:null,category:'actin'},
+      {num:95,symbol:'Am',name:'Americium',mass:'243',period:7,group:null,category:'actin'},
+      {num:96,symbol:'Cm',name:'Curium',mass:'247',period:7,group:null,category:'actin'},
+      {num:97,symbol:'Bk',name:'Berkelium',mass:'247',period:7,group:null,category:'actin'},
+      {num:98,symbol:'Cf',name:'Californium',mass:'251',period:7,group:null,category:'actin'},
+      {num:99,symbol:'Es',name:'Einsteinium',mass:'252',period:7,group:null,category:'actin'},
+      {num:100,symbol:'Fm',name:'Fermium',mass:'257',period:7,group:null,category:'actin'},
+      {num:101,symbol:'Md',name:'Mendelevium',mass:'258',period:7,group:null,category:'actin'},
+      {num:102,symbol:'No',name:'Nobelium',mass:'259',period:7,group:null,category:'actin'},
+      {num:103,symbol:'Lr',name:'Lawrencium',mass:'266',period:7,group:3,category:'actin'},
+      {num:104,symbol:'Rf',name:'Rutherfordium',mass:'267',period:7,group:4,category:'transition'},
+      {num:105,symbol:'Db',name:'Dubnium',mass:'268',period:7,group:5,category:'transition'},
+      {num:106,symbol:'Sg',name:'Seaborgium',mass:'269',period:7,group:6,category:'transition'},
+      {num:107,symbol:'Bh',name:'Bohrium',mass:'270',period:7,group:7,category:'transition'},
+      {num:108,symbol:'Hs',name:'Hassium',mass:'269',period:7,group:8,category:'transition'},
+      {num:109,symbol:'Mt',name:'Meitnerium',mass:'278',period:7,group:9,category:'transition'},
+      {num:110,symbol:'Ds',name:'Darmstadtium',mass:'281',period:7,group:10,category:'transition'},
+      {num:111,symbol:'Rg',name:'Roentgenium',mass:'282',period:7,group:11,category:'transition'},
+      {num:112,symbol:'Cn',name:'Copernicium',mass:'285',period:7,group:12,category:'transition'},
+      {num:113,symbol:'Nh',name:'Nihonium',mass:'286',period:7,group:13,category:'post-transition'},
+      {num:114,symbol:'Fl',name:'Flerovium',mass:'289',period:7,group:14,category:'post-transition'},
+      {num:115,symbol:'Mc',name:'Moscovium',mass:'290',period:7,group:15,category:'post-transition'},
+      {num:116,symbol:'Lv',name:'Livermorium',mass:'293',period:7,group:16,category:'post-transition'},
+      {num:117,symbol:'Ts',name:'Tennessine',mass:'294',period:7,group:17,category:'post-transition'},
+      {num:118,symbol:'Og',name:'Oganesson',mass:'294',period:7,group:18,category:'noble'}
+    ];
+
+    const categories = {
+  alkali: 'Alkali metal',
+  alkaline: 'Alkaline earth',
+  transition: 'Transition metal',
+  'post-transition': 'Post-transition',
+  metalloid: 'Metalloid',
+  nonmetal: 'Nonmetal',
+  noble: 'Noble gas',
+  lanth: 'Lanthanide',
+  actin: 'Actinide'
+};
+
+    const ptable = document.getElementById('ptable');
+    const legend = document.getElementById('legend');
+    const q = document.getElementById('q');
+    const reset = document.getElementById('reset');
+
+    // create legend
+    Object.entries(categories).forEach(([k,v])=>{
+      const it = document.createElement('div'); it.className='item';
+      const sw = document.createElement('span'); sw.className='swatch '+k; sw.style.border='1px solid rgba(0,0,0,0.1)';
+      it.appendChild(sw); it.append(v);
+      legend.appendChild(it);
+    });
+
+    // build an empty grid of 7 periods x 18 groups (we will place elements based on group/period)
+    function buildTable(filtered){
+      ptable.innerHTML='';
+
+      // If filtered provided, only show those (but still keep positions)
+      const show = filtered || elements;
+
+      // create placeholders for all grid cells
+      const totalColumns = 18;
+      const totalRows = 9; // include space for lanthanide/actinide rows visually
+
+      // We'll create invisible cells for spacing (not necessary but keeps visual grid consistent)
+      for(let r=1;r<=7;r++){
+        for(let c=1;c<=totalColumns;c++){
+          // nothing — we will append elements in their positions
+        }
+      }
+
+      // place each element
+      show.forEach(el=>{
+        let cell = document.createElement('div');
+        cell.className = 'element '+(el.category||'');
+        cell.setAttribute('data-num',el.num);
+        cell.setAttribute('data-symbol',el.symbol);
+        cell.setAttribute('data-name',el.name.toLowerCase());
+
+        cell.innerHTML = `
+          <div class="atomic-number">${el.num}</div>
+          <div>
+            <div class="symbol">${el.symbol}</div>
+            <div class="name">${el.name}</div>
+          </div>
+          <div class="mass">${el.mass}</div>
+        `;
+
+        // compute grid placement; lanthanides/actinides placed separately
+        if(el.category==='lanth' || el.category==='actin'){
+          // place them in two extra rows at bottom: lanth row starts at column 3 (approx)
+          const row = (el.category==='lanth')?8:9;
+          const index = (el.num - (el.category==='lanth'?57:89)); // 57..71 -> 0..14
+          cell.style.gridColumn = (3 + index) + '/' + (3 + index + 1);
+          cell.style.gridRow = row + '/' + (row+1);
+        } else {
+          const row = el.period;
+          // group can be null for lanth/actin which we've handled
+          const group = el.group || 18;
+          cell.style.gridColumn = group + '/' + (group+1);
+          cell.style.gridRow = row + '/' + (row+1);
+        }
+
+        cell.addEventListener('click', ()=>showModal(el));
+        ptable.appendChild(cell);
+      });
+    }
+
+    function showModal(el){
+      const tpl = document.getElementById('modal-tpl');
+      const clone = tpl.content.cloneNode(true);
+      const modal = clone.querySelector('.modal');
+      clone.getElementById('m-symbol').textContent = el.symbol;
+      clone.getElementById('m-name').textContent = el.name;
+      clone.getElementById('m-num').textContent = el.num;
+      clone.getElementById('m-mass').textContent = el.mass;
+      clone.getElementById('m-cat').textContent = categories[el.category] || el.category;
+      clone.getElementById('m-period').textContent = el.period;
+      clone.getElementById('m-group').textContent = el.group || '-';
+      clone.getElementById('m-note').textContent = '';
+
+      modal.querySelector('#m-close').addEventListener('click', ()=>modal.remove());
+      modal.addEventListener('click', (e)=>{ if(e.target===modal) modal.remove(); });
+      document.body.appendChild(modal);
+    }
+
+    // search
+    q.addEventListener('input', ()=>{
+      const v = q.value.trim().toLowerCase();
+      if(!v){ buildTable(); return; }
+      const filtered = elements.filter(el=>{
+        return el.name.toLowerCase().includes(v) || el.symbol.toLowerCase().includes(v) || String(el.num)===v;
+      });
+      buildTable(filtered);
+    });
+
+    reset.addEventListener('click', ()=>{ q.value=''; buildTable(); });
+
+    // initial render
+    buildTable();
+  </script>
+</body>
+</html>
